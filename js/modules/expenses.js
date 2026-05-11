@@ -1,0 +1,278 @@
+// ===================================================
+// AI CS Tracker Pro — Expenses Module
+// CRUD, budgets, insights, CSV/PDF export
+// ===================================================
+
+const ExpensesModule = (() => {
+  const CATEGORIES = ['Food', 'Books', 'Cloud', 'Transport', 'Stationery', 'Subscriptions', 'Other'];
+  let currentPage = 1;
+
+  async function init() { await render(); }
+
+  async function render() {
+    const container = document.getElementById('expenses-content');
+    if (!container) return;
+    const expenses = await TrackerDB.getAll('expenses');
+    const { start, end } = Helpers.getMonthRange();
+    const monthExpenses = expenses.filter(e => e.date >= start.slice(0, 10));
+    const total = monthExpenses.reduce((a, e) => a + (e.amount || 0), 0);
+    const budgets = JSON.parse(localStorage.getItem('budgets') || '{"total":5000}');
+    const byCategory = {};
+    CATEGORIES.forEach(c => byCategory[c] = 0);
+    monthExpenses.forEach(e => { byCategory[e.category] = (byCategory[e.category] || 0) + e.amount; });
+
+    container.innerHTML = `
+      <div class="row g-3 mb-4">
+        <div class="col-md-8">
+          <div class="glass-card">
+            <div class="section-header">
+              <span class="section-title"><i class="fas fa-indian-rupee-sign"></i> Add Expense</span>
+            </div>
+            <form id="expense-form" onsubmit="ExpensesModule.addExpense(event)">
+              <div class="row g-2">
+                <div class="col-6 col-md-3">
+                  <label class="form-label-themed">Amount (₹)</label>
+                  <input type="number" id="exp-amount" class="form-control form-control-themed" placeholder="0" required min="1">
+                </div>
+                <div class="col-6 col-md-3">
+                  <label class="form-label-themed">Category</label>
+                  <select id="exp-category" class="form-select form-select-themed">
+                    ${CATEGORIES.map(c => `<option>${c}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="col-8 col-md-3">
+                  <label class="form-label-themed">Description</label>
+                  <input type="text" id="exp-desc" class="form-control form-control-themed" placeholder="What for?">
+                </div>
+                <div class="col-4 col-md-3 d-flex align-items-end">
+                  <button type="submit" class="btn-glow w-100"><i class="fas fa-plus me-1"></i>Add</button>
+                </div>
+              </div>
+              <div class="row g-2 mt-1">
+                <div class="col-6">
+                  <label class="form-label-themed">Date</label>
+                  <input type="date" id="exp-date" class="form-control form-control-themed" value="${Helpers.getTodayIST()}">
+                </div>
+                <div class="col-6">
+                  <label class="form-label-themed">Receipt Photo</label>
+                  <input type="file" id="exp-photo" class="form-control form-control-themed" accept="image/*">
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="col-md-4">
+          <div class="glass-card">
+            <div class="section-header">
+              <span class="section-title"><i class="fas fa-chart-pie"></i> This Month</span>
+            </div>
+            <div class="text-center mb-2">
+              <div class="stat-value">${Helpers.formatCurrency(total)}</div>
+              <div class="stat-sub">of ${Helpers.formatCurrency(budgets.total)} budget</div>
+              <div class="budget-bar mt-2">
+                <div class="budget-bar-fill" style="width:${Math.min((total / budgets.total) * 100, 100)}%;background:${total > budgets.total ? 'var(--danger)' : total > budgets.total * 0.75 ? 'var(--warning)' : 'var(--success)'}"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-4">
+        <div class="col-md-6">
+          <div class="glass-card">
+            <div class="section-header">
+              <span class="section-title"><i class="fas fa-tags"></i> By Category</span>
+            </div>
+            ${CATEGORIES.filter(c => byCategory[c] > 0).map(c => {
+              const catBudget = budgets[c.toLowerCase()] || budgets.total / CATEGORIES.length;
+              const pct = Math.min((byCategory[c] / catBudget) * 100, 100);
+              return `
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="cat-${c.toLowerCase()}" style="font-size:0.85rem;font-weight:500"><i class="fas fa-circle me-1" style="font-size:0.5rem"></i>${c}</span>
+                  <span style="font-size:0.85rem;font-weight:600">${Helpers.formatCurrency(byCategory[c])}</span>
+                </div>
+                <div class="budget-bar mb-3">
+                  <div class="budget-bar-fill" style="width:${pct}%;background:${pct > 90 ? 'var(--danger)' : 'var(--primary)'}"></div>
+                </div>
+              `;
+            }).join('') || '<p class="text-muted-themed" style="font-size:0.85rem">No expenses this month</p>'}
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="glass-card">
+            <div class="section-header">
+              <span class="section-title"><i class="fas fa-lightbulb"></i> Smart Insights</span>
+            </div>
+            <div id="expense-insights">${generateInsights(byCategory, monthExpenses)}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card">
+        <div class="section-header">
+          <span class="section-title"><i class="fas fa-list"></i> Recent Expenses</span>
+          <div class="d-flex gap-2">
+            <button class="btn-outline-themed btn-sm" onclick="ExpensesModule.exportCSV()"><i class="fas fa-file-csv me-1"></i>CSV</button>
+            <button class="btn-outline-themed btn-sm" onclick="ExpensesModule.exportPDF()"><i class="fas fa-file-pdf me-1"></i>PDF</button>
+          </div>
+        </div>
+        <div id="expense-list"></div>
+        <div id="expense-pagination" class="d-flex justify-content-center gap-2 mt-3"></div>
+      </div>
+    `;
+
+    renderExpenseList(expenses.reverse());
+  }
+
+  function renderExpenseList(expenses) {
+    const { items, page, totalPages } = Helpers.paginate(expenses, currentPage, 10);
+    const list = document.getElementById('expense-list');
+    const pagination = document.getElementById('expense-pagination');
+    if (!list) return;
+
+    if (!items.length) {
+      list.innerHTML = '<p class="text-muted-themed" style="font-size:0.85rem">No expenses yet.</p>';
+      return;
+    }
+
+    list.innerHTML = `
+      <table class="table table-themed table-sm">
+        <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th></th></tr></thead>
+        <tbody>
+          ${items.map(e => `
+            <tr>
+              <td>${Helpers.formatDate(e.date)}</td>
+              <td><span class="cat-${(e.category || 'other').toLowerCase()}">${e.category}</span></td>
+              <td>${e.description || '-'}</td>
+              <td><strong>${Helpers.formatCurrency(e.amount)}</strong></td>
+              <td><button class="btn-icon" onclick="ExpensesModule.deleteExpense('${e.id}')" style="width:28px;height:28px"><i class="fas fa-trash" style="font-size:0.7rem"></i></button></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+
+    if (pagination && totalPages > 1) {
+      pagination.innerHTML = Array.from({ length: totalPages }, (_, i) =>
+        `<button class="btn-icon ${i + 1 === page ? 'active' : ''}" style="width:32px;height:32px;font-size:0.8rem;${i + 1 === page ? 'background:var(--primary);color:#fff' : ''}" onclick="ExpensesModule.goToPage(${i + 1})">${i + 1}</button>`
+      ).join('');
+    }
+  }
+
+  function goToPage(page) { currentPage = page; render(); }
+
+  async function addExpense(e) {
+    e.preventDefault();
+    const amount = parseFloat(document.getElementById('exp-amount').value);
+    const category = document.getElementById('exp-category').value;
+    const description = document.getElementById('exp-desc').value;
+    const date = document.getElementById('exp-date').value;
+    const photoInput = document.getElementById('exp-photo');
+    let photoBlob = null;
+
+    if (photoInput.files.length) {
+      photoBlob = await fileToBase64(photoInput.files[0]);
+    }
+
+    await TrackerDB.add('expenses', { amount, category, description, date, photoBlob, recurring: false });
+    Notifications.success(`💰 Added: ${Helpers.formatCurrency(amount)} for ${category}`);
+
+    const budgets = JSON.parse(localStorage.getItem('budgets') || '{"total":5000}');
+    const expenses = await TrackerDB.getAll('expenses');
+    const { start } = Helpers.getMonthRange();
+    const monthTotal = expenses.filter(ex => ex.date >= start.slice(0, 10)).reduce((a, ex) => a + (ex.amount || 0), 0);
+    Notifications.checkBudget(monthTotal, budgets.total, 'Monthly');
+
+    document.getElementById('expense-form').reset();
+    document.getElementById('exp-date').value = Helpers.getTodayIST();
+    render();
+  }
+
+  async function deleteExpense(id) {
+    await TrackerDB.remove('expenses', id);
+    Notifications.info('🗑️ Expense deleted');
+    render();
+  }
+
+  function showAddModal() {
+    const tabBtn = document.querySelector('[data-bs-target="#tab-expenses"]');
+    if (tabBtn) tabBtn.click();
+    setTimeout(() => document.getElementById('exp-amount')?.focus(), 300);
+  }
+
+  function fileToBase64(file) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => resolve(e.target.result);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function generateInsights(byCategory, expenses) {
+    const insights = [];
+    const sorted = Object.entries(byCategory).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    if (sorted.length) {
+      insights.push(`<div class="mb-2"><i class="fas fa-arrow-trend-up me-1" style="color:var(--warning)"></i> Top spend: <strong>${sorted[0][0]}</strong> at ${Helpers.formatCurrency(sorted[0][1])}</div>`);
+    }
+    if (byCategory.Cloud > 500) {
+      insights.push('<div class="mb-2"><i class="fas fa-cloud me-1" style="color:var(--info)"></i> Cloud spending high — consider Reserved Instances or free tiers</div>');
+    }
+    if (byCategory.Food > 2000) {
+      insights.push('<div class="mb-2"><i class="fas fa-utensils me-1" style="color:var(--accent2)"></i> Food spending above ₹2K — try meal prep to save 20%</div>');
+    }
+    const weekExpenses = expenses.filter(e => {
+      const d = new Date(e.date);
+      const now = new Date();
+      return (now - d) / 86400000 <= 7;
+    });
+    const weekTotal = weekExpenses.reduce((a, e) => a + (e.amount || 0), 0);
+    insights.push(`<div class="mb-2"><i class="fas fa-calendar-week me-1" style="color:var(--accent)"></i> This week: ${Helpers.formatCurrency(weekTotal)}</div>`);
+    if (!insights.length) insights.push('<p class="text-muted-themed" style="font-size:0.85rem">Add more expenses to see insights!</p>');
+    return insights.join('');
+  }
+
+  async function exportCSV() {
+    const expenses = await TrackerDB.getAll('expenses');
+    let csv = 'Date,Category,Description,Amount\n';
+    expenses.forEach(e => {
+      csv += `${e.date},"${e.category}","${e.description || ''}",${e.amount}\n`;
+    });
+    Helpers.downloadFile(csv, `expenses-${Helpers.getTodayIST()}.csv`, 'text/csv');
+    Notifications.success('📄 CSV exported!');
+  }
+
+  async function exportPDF() {
+    if (typeof jspdf === 'undefined' && typeof window.jspdf === 'undefined') {
+      Notifications.error('PDF library not loaded');
+      return;
+    }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    const expenses = await TrackerDB.getAll('expenses');
+    doc.setFontSize(18);
+    doc.text('AI CS Tracker Pro - Expense Report', 14, 22);
+    doc.setFontSize(10);
+    doc.text(`Generated: ${Helpers.formatDate(new Date(), 'long')}`, 14, 30);
+    let y = 40;
+    doc.setFontSize(9);
+    doc.text('Date', 14, y); doc.text('Category', 50, y); doc.text('Description', 90, y); doc.text('Amount', 160, y);
+    y += 6;
+    expenses.slice(0, 40).forEach(e => {
+      doc.text(e.date || '', 14, y);
+      doc.text(e.category || '', 50, y);
+      doc.text((e.description || '').slice(0, 30), 90, y);
+      doc.text('Rs.' + (e.amount || 0).toString(), 160, y);
+      y += 5;
+      if (y > 280) { doc.addPage(); y = 20; }
+    });
+    const total = expenses.reduce((a, e) => a + (e.amount || 0), 0);
+    y += 5;
+    doc.setFontSize(11);
+    doc.text(`Total: Rs.${total}`, 14, y);
+    doc.save(`expenses-${Helpers.getTodayIST()}.pdf`);
+    Notifications.success('📄 PDF exported!');
+  }
+
+  return { init, render, addExpense, deleteExpense, showAddModal, exportCSV, exportPDF, goToPage };
+})();

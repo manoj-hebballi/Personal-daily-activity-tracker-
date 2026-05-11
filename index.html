@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en-IN" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="AI CS Tracker Pro — AI-powered productivity tracker for Computer Science students. Track study hours, expenses, coding progress, and more.">
+  <meta name="theme-color" content="#6c5ce7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>AI CS Tracker Pro</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>">
+  <!-- CDN -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+  <link href="./css/styles.css" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Install Banner -->
+  <div class="install-banner" id="install-banner" style="display:none">
+    <span><i class="fas fa-download me-2"></i>Install AI CS Tracker Pro for offline use</span>
+    <div class="d-flex gap-2">
+      <button class="btn btn-sm btn-light" onclick="App.installApp()">Install</button>
+      <button class="btn btn-sm btn-outline-light" onclick="document.getElementById('install-banner').style.display='none'">&times;</button>
+    </div>
+  </div>
+
+  <!-- Navbar -->
+  <nav class="app-navbar d-flex align-items-center justify-content-between">
+    <div class="d-flex align-items-center gap-2">
+      <span class="brand">🎯 AI CS Tracker Pro</span>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <button class="nav-icon-btn" id="voice-toggle" onclick="VoiceControl.toggle()" title="Voice Commands">
+        <i class="fas fa-microphone-slash"></i>
+      </button>
+      <button class="nav-icon-btn" onclick="App.toggleTheme()" title="Toggle Theme">
+        <i class="fas fa-sun" id="theme-icon"></i>
+      </button>
+      <button class="nav-icon-btn" onclick="App.showBackupModal()" title="Backup">
+        <i class="fas fa-database"></i>
+      </button>
+      <button class="nav-icon-btn" onclick="new bootstrap.Modal(document.getElementById('settings-modal')).show()" title="Settings">
+        <i class="fas fa-cog"></i>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Tabs -->
+  <div class="app-tabs">
+    <ul class="nav nav-tabs" role="tablist">
+      <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-home" role="tab"><i class="fas fa-home"></i> Home</a></li>
+      <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-timetable" role="tab"><i class="fas fa-calendar-alt"></i> Timetable</a></li>
+      <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-tracker" role="tab"><i class="fas fa-stopwatch"></i> Timer</a></li>
+      <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-expenses" role="tab"><i class="fas fa-indian-rupee-sign"></i> Expenses</a></li>
+      <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-coding" role="tab"><i class="fas fa-code"></i> Coding</a></li>
+      <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-ai-coach" role="tab"><i class="fas fa-robot"></i> AI Coach</a></li>
+      <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-analytics" role="tab"><i class="fas fa-chart-line"></i> Analytics</a></li>
+    </ul>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main-content">
+    <div class="tab-content">
+      <div class="tab-pane fade show active" id="tab-home" role="tabpanel"><div id="home-content"></div></div>
+      <div class="tab-pane fade" id="tab-timetable" role="tabpanel"><div id="timetable-content"></div></div>
+      <div class="tab-pane fade" id="tab-tracker" role="tabpanel"><div id="tracker-content"></div></div>
+      <div class="tab-pane fade" id="tab-expenses" role="tabpanel"><div id="expenses-content"></div></div>
+      <div class="tab-pane fade" id="tab-coding" role="tabpanel"><div id="coding-content"></div></div>
+      <div class="tab-pane fade" id="tab-ai-coach" role="tabpanel"><div id="ai-coach-content"></div></div>
+      <div class="tab-pane fade" id="tab-analytics" role="tabpanel"><div id="analytics-content"></div></div>
+    </div>
+  </div>
+
+  <!-- Mood Modal -->
+  <div class="modal fade" id="mood-modal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content" style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius)">
+        <div class="modal-header border-0"><h6 class="modal-title"><i class="fas fa-face-smile me-1"></i> How are you feeling?</h6><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="mood-picker mb-3">
+            <span class="mood-emoji" data-mood="😊" onclick="document.querySelectorAll('.mood-emoji').forEach(e=>e.classList.remove('active'));this.classList.add('active')">😊</span>
+            <span class="mood-emoji" data-mood="😐" onclick="document.querySelectorAll('.mood-emoji').forEach(e=>e.classList.remove('active'));this.classList.add('active')">😐</span>
+            <span class="mood-emoji" data-mood="😢" onclick="document.querySelectorAll('.mood-emoji').forEach(e=>e.classList.remove('active'));this.classList.add('active')">😢</span>
+            <span class="mood-emoji" data-mood="😰" onclick="document.querySelectorAll('.mood-emoji').forEach(e=>e.classList.remove('active'));this.classList.add('active')">😰</span>
+            <span class="mood-emoji" data-mood="😴" onclick="document.querySelectorAll('.mood-emoji').forEach(e=>e.classList.remove('active'));this.classList.add('active')">😴</span>
+            <span class="mood-emoji" data-mood="🤩" onclick="document.querySelectorAll('.mood-emoji').forEach(e=>e.classList.remove('active'));this.classList.add('active')">🤩</span>
+          </div>
+          <div class="mb-3">
+            <label class="form-label-themed">Energy Level (1-5)</label>
+            <input type="range" class="form-range" id="mood-energy" min="1" max="5" value="3">
+          </div>
+          <div class="mb-3">
+            <label class="form-label-themed">Sleep (hours)</label>
+            <input type="number" id="mood-sleep" class="form-control form-control-themed" value="7" min="0" max="16" step="0.5">
+          </div>
+          <div class="mb-3">
+            <label class="form-label-themed">Notes</label>
+            <input type="text" id="mood-notes" class="form-control form-control-themed" placeholder="Optional...">
+          </div>
+        </div>
+        <div class="modal-footer border-0">
+          <button class="btn-glow w-100" onclick="const emoji=document.querySelector('.mood-emoji.active')?.dataset.mood||'😐';HomeModule.saveMood(emoji,document.getElementById('mood-energy').value,document.getElementById('mood-sleep').value,document.getElementById('mood-notes').value);bootstrap.Modal.getInstance(document.getElementById('mood-modal')).hide()">
+            <i class="fas fa-check me-1"></i>Save Mood
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Timetable Edit Modal -->
+  <div class="modal fade" id="tt-edit-modal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content" style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius)">
+        <div class="modal-header border-0"><h6 class="modal-title"><i class="fas fa-edit me-1"></i> Edit Slot</h6><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <input type="hidden" id="tt-edit-day"><input type="hidden" id="tt-edit-slot">
+          <div class="mb-3">
+            <label class="form-label-themed">Subject</label>
+            <select id="tt-edit-subject" class="form-select form-select-themed">
+              <option value="">-- Select --</option>
+              <option>DSA</option><option>AI/ML</option><option>Web Dev</option><option>Math</option>
+              <option>OS</option><option>DBMS</option><option>Networks</option><option>Project</option><option>Break</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label-themed">Status</label>
+            <select id="tt-edit-status" class="form-select form-select-themed">
+              <option value="planned">Planned</option><option value="done">Done</option><option value="missed">Missed</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer border-0">
+          <button class="btn-glow w-100" onclick="TimetableModule.saveSlot()"><i class="fas fa-check me-1"></i>Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal fade" id="settings-modal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius)">
+        <div class="modal-header border-0"><h6 class="modal-title"><i class="fas fa-cog me-1"></i> Settings</h6><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-6">
+              <label class="form-label-themed">Your Name</label>
+              <input type="text" id="set-name" class="form-control form-control-themed" placeholder="Student" value="">
+            </div>
+            <div class="col-6">
+              <label class="form-label-themed">College</label>
+              <input type="text" id="set-college" class="form-control form-control-themed" placeholder="University">
+            </div>
+            <div class="col-6">
+              <label class="form-label-themed">Monthly Budget (₹)</label>
+              <input type="number" id="set-budget" class="form-control form-control-themed" value="5000">
+            </div>
+            <div class="col-6">
+              <label class="form-label-themed">Daily Study Goal (hrs)</label>
+              <input type="number" id="set-study-goal" class="form-control form-control-themed" value="6">
+            </div>
+            <div class="col-12">
+              <label class="form-label-themed">PIN Lock (4 digits, optional)</label>
+              <div class="d-flex gap-2">
+                <input type="password" id="set-pin" class="form-control form-control-themed" maxlength="4" placeholder="1234" inputmode="numeric">
+                <button class="btn-outline-themed btn-sm" onclick="const p=document.getElementById('set-pin').value;if(p.length===4)Security.setPin(p);else Notifications.warning('PIN must be 4 digits')">Set</button>
+                <button class="btn-outline-themed btn-sm" onclick="Security.removePin()">Remove</button>
+              </div>
+            </div>
+            <div class="col-12">
+              <label class="form-label-themed">Language</label>
+              <select id="set-lang" class="form-select form-select-themed" onchange="VoiceControl.setLanguage(this.value);localStorage.setItem('language',this.value)">
+                <option value="en">English</option><option value="hi">Hindi</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-0 d-flex gap-2">
+          <button class="btn-outline-themed" style="color:var(--danger);border-color:var(--danger)" onclick="if(confirm('Clear ALL data?'))Security.clearAllData()">
+            <i class="fas fa-trash me-1"></i>Clear Data
+          </button>
+          <button class="btn-glow flex-grow-1" onclick="App.saveSettings()"><i class="fas fa-check me-1"></i>Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Backup Modal -->
+  <div class="modal fade" id="backup-modal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content" style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius)">
+        <div class="modal-header border-0"><h6 class="modal-title"><i class="fas fa-database me-1"></i> Backup & Restore</h6><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="d-grid gap-2">
+            <button class="btn-glow" onclick="Security.exportBackup(false)"><i class="fas fa-download me-1"></i>Export JSON</button>
+            <button class="btn-outline-themed" onclick="Security.exportBackup(true)"><i class="fas fa-lock me-1"></i>Export Encrypted</button>
+            <div class="text-center text-muted-themed" style="font-size:0.8rem">— or —</div>
+            <label class="btn-outline-themed text-center" style="cursor:pointer">
+              <i class="fas fa-upload me-1"></i>Import Backup
+              <input type="file" accept=".json,.dat" style="display:none" onchange="Security.importBackup(this.files[0]).then(()=>location.reload())">
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container-custom"></div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js" defer></script>
+  <!-- App Modules -->
+  <script src="./js/db/indexeddb.js"></script>
+  <script src="./js/utils/helpers.js"></script>
+  <script src="./js/utils/charts.js"></script>
+  <script src="./js/utils/notifications.js"></script>
+  <script src="./js/utils/voice.js"></script>
+  <script src="./js/utils/security.js"></script>
+  <script src="./js/modules/home.js"></script>
+  <script src="./js/modules/timetable.js"></script>
+  <script src="./js/modules/tracker.js"></script>
+  <script src="./js/modules/expenses.js"></script>
+  <script src="./js/modules/coding.js"></script>
+  <script src="./js/modules/ai-coach.js"></script>
+  <script src="./js/modules/analytics.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
